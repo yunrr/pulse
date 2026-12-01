@@ -1665,8 +1665,8 @@ LRESULT CALLBACK WndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, 
             if (GetMonitorInfoW(MonitorFromRect(&params->rgrc[0],
                     MONITOR_DEFAULTTONEAREST), &monitor)) {
                 // Our custom frame has no invisible maximized border to inset.
-                // Use the destination monitor's work area, including taskbar offsets.
-                params->rgrc[0] = monitor.rcWork;
+                // Keep the destination work-area offsets and reserve one native bottom pixel.
+                params->rgrc[0] = app::MaximizedClientRect(monitor.rcWork);
             }
         }
         return 0;
@@ -2285,10 +2285,11 @@ LRESULT CALLBACK WndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, 
         mmi->ptMinTrackSize.y = (LONG)(420 * sc);
         MONITORINFO monitor{sizeof(monitor)};
         if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor)) {
-            mmi->ptMaxPosition.x = monitor.rcWork.left - monitor.rcMonitor.left;
-            mmi->ptMaxPosition.y = monitor.rcWork.top - monitor.rcMonitor.top;
-            mmi->ptMaxSize.x = monitor.rcWork.right - monitor.rcWork.left;
-            mmi->ptMaxSize.y = monitor.rcWork.bottom - monitor.rcWork.top;
+            const RECT client = app::MaximizedClientRect(monitor.rcWork);
+            mmi->ptMaxPosition.x = client.left - monitor.rcMonitor.left;
+            mmi->ptMaxPosition.y = client.top - monitor.rcMonitor.top;
+            mmi->ptMaxSize.x = client.right - client.left;
+            mmi->ptMaxSize.y = client.bottom - client.top;
             mmi->ptMaxTrackSize.x = std::max(mmi->ptMaxTrackSize.x, mmi->ptMaxSize.x);
             mmi->ptMaxTrackSize.y = std::max(mmi->ptMaxTrackSize.y, mmi->ptMaxSize.y);
         }

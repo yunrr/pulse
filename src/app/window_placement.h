@@ -7,6 +7,11 @@
 
 namespace pulse::app {
 
+// Native screen pixels: keep the maximized client's work-area edges except
+// for one reserved bottom pixel. Empty, inverted or one-pixel-high work areas
+// stay unchanged so reserving the pixel cannot collapse or invert the client.
+RECT MaximizedClientRect(const RECT& work);
+
 // GetWindowPlacement reports rcNormalPosition in workspace coordinates: they
 // are relative to the work area of the window's monitor, so a taskbar or
 // another app bar docked at the top or left shifts them against screen

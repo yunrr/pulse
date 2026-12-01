@@ -5,7 +5,9 @@
 #include "../app/window_placement.h"
 
 #include <shellapi.h>
+#include <climits>
 #include <cstdio>
+#include <cstring>
 
 using namespace pulse::app;
 
@@ -48,7 +50,57 @@ static LONG RelaunchDrift(HINSTANCE inst, const wchar_t* cls, const RECT& start,
     return actual.top - start.top;
 }
 
-int main() {
+static void MaximizedCases() {
+    struct Case { RECT work, expected; const char* name; };
+    const Case cases[]{
+        {{0, 0, 2560, 1600}, {0, 0, 2560, 1599}, "maximized: full-screen work area reserves one bottom pixel"},
+        {{0, 48, 1920, 1080}, {0, 48, 1920, 1079}, "maximized: top taskbar offset stays unchanged"},
+        {{60, 0, 1920, 1080}, {60, 0, 1920, 1079}, "maximized: left taskbar offset stays unchanged"},
+        {{0, 0, 1860, 1080}, {0, 0, 1860, 1079}, "maximized: right taskbar edge stays unchanged"},
+        {{0, 0, 1920, 1032}, {0, 0, 1920, 1031}, "maximized: bottom taskbar keeps its reserved area plus one pixel"},
+        {{-2560, -160, 0, 1240}, {-2560, -160, 0, 1239}, "maximized: negative monitor origin and top bar are preserved"},
+        {{1920, 80, 4480, 1440}, {1920, 80, 4480, 1439}, "maximized: destination secondary monitor uses its own edges"},
+        {{-1080, -200, 0, 1680}, {-1080, -200, 0, 1679}, "maximized: left portrait monitor reserves one native pixel"},
+        {{4, 8, 5, 10}, {4, 8, 5, 9}, "maximized: narrow two-pixel-high work area remains nonempty"},
+        {{4, 8, 12, 9}, {4, 8, 12, 9}, "maximized: one-pixel-high work area cannot be collapsed"},
+        {{4, 8, 4, 20}, {4, 8, 4, 20}, "maximized: empty width stays unchanged"},
+        {{4, 8, 12, 8}, {4, 8, 12, 8}, "maximized: empty height stays unchanged"},
+        {{12, 8, 4, 20}, {12, 8, 4, 20}, "maximized: inverted width stays unchanged"},
+        {{4, 20, 12, 8}, {4, 20, 12, 8}, "maximized: inverted height stays unchanged"},
+        {{0, 0, 0, 0}, {0, 0, 0, 0}, "maximized: absent work area stays unchanged"},
+        {{LONG_MIN, LONG_MIN, LONG_MAX, LONG_MAX}, {LONG_MIN, LONG_MIN, LONG_MAX, LONG_MAX - 1},
+            "maximized: extreme native coordinates do not overflow the helper"},
+        {{0, LONG_MIN, 1, LONG_MIN}, {0, LONG_MIN, 1, LONG_MIN},
+            "maximized: minimum-coordinate empty height does not underflow"},
+        {{0, LONG_MIN, 1, LONG_MIN + 1}, {0, LONG_MIN, 1, LONG_MIN + 1},
+            "maximized: minimum-coordinate one-pixel height stays nonempty"},
+    };
+    for (const auto& test : cases) {
+        const RECT before = test.work;
+        Check(Same(MaximizedClientRect(test.work), test.expected), test.name);
+        Check(Same(test.work, before), "maximized: source work area is not mutated");
+    }
+    const SIZE native_sizes[]{{1280, 800}, {1920, 1200}, {2560, 1600}, {3200, 2000}, {3840, 2400}};
+    for (const auto size : native_sizes) {
+        const RECT work{0, 0, size.cx, size.cy};
+        const RECT client = MaximizedClientRect(work);
+        Check(client.left == 0 && client.top == 0 && client.right == size.cx && client.bottom == size.cy - 1,
+            "maximized: native pixel extents never scale the one-pixel margin");
+    }
+}
+
+int main(int argc, char** argv) {
+    if (argc > 1) {
+        if (argc != 2 || std::strcmp(argv[1], "--maximized-only") != 0) {
+            std::printf("usage: pulse_window_placement_test [--maximized-only]\n");
+            return 2;
+        }
+        // Pure geometry only: exit before DPI, window creation or live app-bar changes.
+        MaximizedCases();
+        std::printf("%d passed, %d failed\n", g_pass, g_fail);
+        return g_fail ? 1 : 0;
+    }
+    MaximizedCases();
     // Same awareness as pulse.exe (per-monitor v2). The target API level is
     // Windows 8.1, so resolve the Windows 10 entry point at run time.
     using SetContext = BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT);

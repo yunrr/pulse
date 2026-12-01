@@ -16,6 +16,13 @@ bool MonitorRects(HMONITOR monitor, RECT& bounds, RECT& work) {
 
 } // namespace
 
+RECT MaximizedClientRect(const RECT& work) {
+    RECT client = work;
+    if (work.right > work.left && work.bottom > work.top && work.bottom - 1 > work.top)
+        --client.bottom;
+    return client;
+}
+
 RECT WorkspaceToScreenRect(const RECT& workspace, const RECT& monitor, const RECT& work) {
     RECT screen = workspace;
     OffsetRect(&screen, work.left - monitor.left, work.top - monitor.top);
