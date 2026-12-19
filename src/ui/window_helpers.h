@@ -27,6 +27,7 @@ LRESULT BorderlessHitTest(HWND hwnd, LPARAM lparam, float title_height,
 bool InRootResizeBorder(HWND child, LPARAM lparam);
 // System acrylic for dialogs (Mica Alt / Mica before 22H2); false = paint solid
 // (unsupported, transparency effects off, high contrast, Windows 10).
+bool DialogTransparencyEnabled();
 bool ApplyBackdrop(HWND hwnd, bool dark);
 // The same frame with `effect` as the preferred material (None: solid). Mica Alt
 // falls back to Mica, Acrylic to Mica Alt then Mica, as the main window does.
@@ -68,9 +69,11 @@ POINT OwnedWindowOrigin(HWND owner, int width, int height,
 UINT CenterOwnedWindowDip(HWND hwnd, HWND owner, float width_dip, float height_dip,
                           bool clamp_to_work_area = true);
 
+enum class DialogOpticalPlate { Adaptive, Stable };
 void BeginSurface(Compositor& compositor, fluent::Painter& painter,
-                  const Theme& theme, bool dark, bool high_contrast,
-                  bool backdrop_enabled, float scale);
+                  Theme& theme, bool dark, bool high_contrast,
+                  bool backdrop_enabled, float scale,
+                  DialogOpticalPlate optical_plate = DialogOpticalPlate::Adaptive);
 void EndSurface(Compositor& compositor);
 
 } // namespace pulse::ui
