@@ -36,14 +36,18 @@ jobs:
         channel: [windows, win81]
     steps:
       - uses: actions/checkout@v4
-      - name: Validate release tag
+      - name: Validate build version
         shell: pwsh
         env:
+          RELEASE_EVENT: ${{ github.event_name }}
           RELEASE_REF: ${{ github.ref }}
         run: |
           $version = (Get-Content version.txt -Raw).Trim()
-          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:RELEASE_REF -ne "refs/tags/v$version") {
-            throw 'Push or select a version tag matching version.txt, for example v1.0.3.'
+          if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
+            throw 'version.txt must contain a version such as 1.0.3.'
+          }
+          if ($env:RELEASE_EVENT -eq 'push' -and $env:RELEASE_REF -cne "refs/tags/v$version") {
+            throw 'Push a version tag matching version.txt, for example v1.0.3.'
           }
       - name: Build and verify release payload
         shell: pwsh
@@ -51,7 +55,7 @@ jobs:
           # Opt in only for the explicitly approved tag; other releases run tests.
           QUICK_RELEASE_TAG: ${{ vars.PULSE_QUICK_RELEASE_TAG }}
         run: |
-          $quick = $env:QUICK_RELEASE_TAG -eq $env:GITHUB_REF_NAME
+          $quick = $env:GITHUB_REF_TYPE -eq 'tag' -and $env:QUICK_RELEASE_TAG -eq $env:GITHUB_REF_NAME
           ./scripts/build_release_ci.ps1 -Channel '${{ matrix.channel }}' -SkipTests:$quick
       - uses: actions/upload-artifact@v4
         with:
@@ -96,6 +100,7 @@ jobs:
           if-no-files-found: ignore
 
   publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: windows-2022
     timeout-minutes: 10
